@@ -18,6 +18,8 @@ import { z } from 'zod';
 import { useParentalGate } from '@/context/ParentalGateContext';
 
 const RegisterSchema = z.object({
+  firstName: z.string().trim().min(1, 'Enter your first name').max(50),
+  lastName: z.string().trim().min(1, 'Enter your last name').max(50),
   email: z.email().min(1, 'Enter a valid email'),
   password: z
     .string()
@@ -31,27 +33,41 @@ const RegisterSchema = z.object({
     ),
 });
 
+const NO_ERRORS = { firstName: '', lastName: '', email: '', password: '' };
+
 const SignUp = () => {
   const { openExternalLink } = useParentalGate();
   const [step, setStep] = useState(1);
   const [mode, setMode] = useState('email');
+  const [firstName, setFirstName] = useState('');
+  const [lastName, setLastName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [loading, setLoading] = useState(false);
-  const [errors, setErrors] = useState({ email: '', password: '' });
+  const [errors, setErrors] = useState(NO_ERRORS);
   const [otp, setOtp] = useState('');
   const [countdown, setCountdown] = useState(0);
 
   const handleSubmit = async () => {
-    const result = RegisterSchema.safeParse({ email, password });
+    const result = RegisterSchema.safeParse({
+      firstName,
+      lastName,
+      email,
+      password,
+    });
     if (!result.success) {
-      const errorData = { email: '', password: '' };
+      const errorData = { ...NO_ERRORS };
       result.error.issues.forEach((err) => {
-        if (err.path[0] === 'email') errorData.email = err.message;
-        if (err.path[0] === 'password') errorData.password = err.message;
+        const field = err.path[0] as keyof typeof NO_ERRORS;
+        if (field in errorData && !errorData[field]) {
+          errorData[field] = err.message;
+        }
       });
+      // Shows the errors (they used to be cleared straight after being set)
       setErrors(errorData);
+      return;
     } else {
+      setErrors(NO_ERRORS);
       setLoading(true);
       const payload = {
         ...result.data,
@@ -66,7 +82,6 @@ const SignUp = () => {
         alert(error?.response?.data?.message || 'An error occured');
       }
     }
-    setErrors({ email: '', password: '' });
     setLoading(false);
   };
 
@@ -155,13 +170,29 @@ const SignUp = () => {
         {mode === 'email' && (
           <>
             <Text className="text-center font-sansSemiBold text-[24px] text-dark ">
-            Let's Set Up Your Parent Account.
+              Let's Set Up Your Parent Account.
             </Text>
             <Text className="text-center mt-3 text-[#474348] leading-[1.5] font-sans text-[16px] mb-10">
               Please use your email to create your account and link a child’s
               learning journey.
             </Text>
 
+            <SimpleInput
+              value={firstName}
+              handleChange={setFirstName}
+              name="firstName"
+              label="First Name"
+              wrapperClassName="mb-8"
+              error={errors.firstName}
+            />
+            <SimpleInput
+              value={lastName}
+              handleChange={setLastName}
+              name="lastName"
+              label="Last Name"
+              wrapperClassName="mb-8"
+              error={errors.lastName}
+            />
             <SimpleInput
               value={email}
               handleChange={setEmail}
@@ -319,7 +350,13 @@ const SignUp = () => {
   );
 };
 
-export function PasswordRule({ label, passed }: { label: string; passed: boolean }) {
+export function PasswordRule({
+  label,
+  passed,
+}: {
+  label: string;
+  passed: boolean;
+}) {
   return (
     <View className="flex-row items-center gap-2 mb-3">
       <Octicons
