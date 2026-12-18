@@ -84,7 +84,24 @@ const BreakIdeaEyes = require('./learning-time/BreakIdeaEyes.png');
 const WelcomeBookMascot = require('./WelcomeBookMascot.png');
 const PlayComing = require('./playcoming.png')
 
+// Book selection flow. Cropped from the designs (1x) until the design team
+// sends proper @2x/@3x exports.
+const CatalogueHero = require('./selection/catalogue-hero.png');
+const EntryBrowse = require('./selection/entry-browse.png');
+const EntryChoose = require('./selection/entry-choose.png');
+const EntryPlans = require('./selection/entry-plans.png');
+const EntryTrial = require('./selection/entry-trial.png');
+const PlanRead = require('./selection/plan-read.png');
+const PlanPlay = require('./selection/plan-play.png');
+
 export const IMAGES = {
+  CatalogueHero,
+  EntryBrowse,
+  EntryChoose,
+  EntryPlans,
+  EntryTrial,
+  PlanRead,
+  PlanPlay,
   PlayComing,
   ConstructionRobot,
   DollarCoin,

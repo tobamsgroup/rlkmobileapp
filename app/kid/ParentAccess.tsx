@@ -72,7 +72,7 @@ const ParentAccess = () => {
             start={{ x: 0, y: 1 }}
             end={{ x: 0, y: 0 }}
             style={{
-              ...StyleSheet.absoluteFillObject,
+              ...StyleSheet.absoluteFill,
               zIndex: 0,
               borderRadius: 20,
             }}

@@ -319,7 +319,7 @@ const ConfirmPlan = () => {
                     Learners
                   </Text>
                   <Text className="text-[16px] font-sans text-[#474348]">
-                    {planPriceLabel} × {totalKids} Learners
+                    {planPriceLabel} × {totalKids} Learner{totalKids === 1 ? '' : 's'}
                   </Text>
                 </View>
               )}

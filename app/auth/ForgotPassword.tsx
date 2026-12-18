@@ -89,7 +89,7 @@ const ForgotPassword = () => {
   };
 
   useEffect(() => {
-    let timer: NodeJS.Timeout;
+    let timer: ReturnType<typeof setTimeout>;
     if (countdown > 0) {
       //@ts-ignore
       timer = setInterval(() => {

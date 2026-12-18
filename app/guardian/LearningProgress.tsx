@@ -248,7 +248,7 @@ const LearningProgress = () => {
                   start={{ x: 1, y: 0 }}
                   end={{ x: 0, y: 1 }}
                   style={{
-                    ...StyleSheet.absoluteFillObject,
+                    ...StyleSheet.absoluteFill,
                     zIndex: 0,
                     borderRadius: 16,
                   }}

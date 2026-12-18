@@ -84,7 +84,7 @@ export const Chapter = ({
 
   /** Audio */
   const audioRef = useRef<AudioPlayer | null>(null);
-  const karaokeTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const karaokeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [audioUrl, setAudioUrl] = useState<string | null>(null);
   /**
    * Real word timings from Google, when the configured voice can emit them.

@@ -2,6 +2,8 @@ import axios from '@/lib/axios';
 import { getDeviceId } from '@/utils';
 
 interface TeacherSignupProps {
+  firstName?: string;
+  lastName?: string;
   email: string;
   password: string;
   role: string;

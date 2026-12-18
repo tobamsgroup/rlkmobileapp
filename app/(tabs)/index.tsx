@@ -16,7 +16,7 @@ import { showToast } from '@/utils/toast';
 import { useQuery } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 
 export default function HomeScreen() {
@@ -40,6 +40,17 @@ export default function HomeScreen() {
     setHasUnread(unreadCount?.length > 0);
   }, [notifications]);
 
+  // A guardian without learners starts by choosing books for their first
+  // one (once per app session, so they can still look around)
+  const sentToStart = useRef(false);
+  useEffect(() => {
+    if (!data || sentToStart.current) return;
+    if ((data.totalKids ?? 0) === 0) {
+      sentToStart.current = true;
+      router.push('/guardian/GetStarted');
+    }
+  }, [data]);
+
   const onAddKids = () => {
     if (isLoading) {
       showToast('info', 'Please wait...');
@@ -51,7 +62,7 @@ export default function HomeScreen() {
       return;
     }
 
-    router.push('/guardian/AddLearner');
+    router.push('/guardian/GetStarted');
   };
 
   return (
@@ -205,7 +216,7 @@ export default function HomeScreen() {
               start={{ x: 1, y: 0 }}
               end={{ x: 0, y: 1 }}
               style={{
-                ...StyleSheet.absoluteFillObject,
+                ...StyleSheet.absoluteFill,
                 zIndex: 0,
                 borderRadius: 20,
               }}

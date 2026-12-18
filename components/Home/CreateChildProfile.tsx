@@ -4,6 +4,7 @@ import { HAPTIC } from "@/utils/haptic";
 import { invalidateQueries } from "@/utils/query";
 import { scaleWidth } from "@/utils/scale";
 import { showToast } from "@/utils/toast";
+import { firstNameField, fullName, lastNameField } from "@/utils/learnerName";
 import { zodResolver } from "@hookform/resolvers/zod";
 import Constant from "expo-constants";
 import React, { useState } from "react";
@@ -23,9 +24,8 @@ import Input from "../Input";
 import Select from "../Select";
 
 export const childProfileSchema = z.object({
-  name: z.string().regex(/^[a-zA-Z]+ [a-zA-Z]+$/, {
-    message: "Kid's name must be FirstName and LastName",
-  }),
+  firstName: firstNameField,
+  lastName: lastNameField,
   username: z.string().min(1, "Username is required"),
   age: z
     .number({ error: "Age is required" })
@@ -60,7 +60,8 @@ const CreateChildProfile = ({
   } = useForm<ChildProfileSetupFormData>({
     resolver: zodResolver(childProfileSchema),
     defaultValues: {
-      name: "",
+      firstName: "",
+      lastName: "",
       username: "",
       age: undefined,
       preferredLearningTopics: "",
@@ -73,7 +74,11 @@ const CreateChildProfile = ({
     if (loading) return;
     setLoading(true);
     try {
-      const res = await createKidProfile(data);
+      const { firstName, lastName, ...rest } = data;
+      const res = await createKidProfile({
+        ...rest,
+        name: fullName(firstName, lastName),
+      });
       invalidateQueries("overview");
       invalidateQueries("kids-courses");
       invalidateQueries("guardian-kids");
@@ -128,9 +133,16 @@ const CreateChildProfile = ({
               <Input
                 control={control}
                 wrapperClassName="mb-6"
-                name="name"
-                label="Child’s Name"
-                error={errors.name?.message}
+                name="firstName"
+                label="Child’s First Name"
+                error={errors.firstName?.message}
+              />
+              <Input
+                control={control}
+                wrapperClassName="mb-6"
+                name="lastName"
+                label="Child’s Last Name"
+                error={errors.lastName?.message}
               />
               <Input
                 control={control}
@@ -183,7 +195,7 @@ const CreateChildProfile = ({
               </Text>
               <Button
                 loading={loading}
-                onPress={handleSubmit(onSubmit)}
+                onPress={() => handleSubmit(onSubmit)()}
                 text="CREATE PROFILE"
               />
             </View>

@@ -119,7 +119,7 @@ export default function TabLayout() {
         <Tabs.Screen
           name="curriculum"
           options={{
-            title: "curriculum",
+            title: "Books",
             tabBarIcon: ({ focused }) => (
               <View
                 style={{
@@ -136,7 +136,7 @@ export default function TabLayout() {
                   <ICONS.Curriculum fill={focused ? "#193A1B" : "#EE9922"} />
                 </View>
                 <Text className="font-sansMedium text-[12px] text-white mt-1">
-                  Curriculum
+                  Books
                 </Text>
               </View>
             ),

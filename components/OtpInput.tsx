@@ -1,3 +1,4 @@
+import type { TextInputInstance } from 'react-native';
 import { scaleHeight, scaleWidth } from "@/utils/scale";
 import React, { useCallback, useRef, useState } from "react";
 import { TextInput, View } from "react-native";
@@ -15,7 +16,7 @@ const OtpInput = ({
     Array.from({ length }, () => "")
   );
 
-  const inputsRef = useRef<TextInput[]>([]);
+  const inputsRef = useRef<TextInputInstance[]>([]);
 
   const focusInput = useCallback((index: number) => {
     inputsRef.current[index]?.focus();

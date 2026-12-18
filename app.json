@@ -11,18 +11,17 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "com.tobamsgroup.rlkids",
-      "NSPhotoLibraryUsageDescription": "RLKids needs access to your photo library to upload images.",
-      "NSCameraUsageDescription": "RLKids needs access to your camera to take photos.",
-      "NSMicrophoneUsageDescription": "RLKids  needs access to your microphone for use within the app",
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "NSPhotoLibraryUsageDescription": "RLKids needs access to your photo library to upload images.",
+        "NSCameraUsageDescription": "RLKids needs access to your camera to take photos.",
+        "NSMicrophoneUsageDescription": "RLKids  needs access to your microphone for use within the app"
       }
     },
     "android": {
       "adaptiveIcon": {
         "backgroundColor": "#DBEFDC"
       },
-      "edgeToEdgeEnabled": true,
       "predictiveBackGestureEnabled": false,
       "package": "com.tobamsgroup.rlkmobileapp",
       "splash": {
@@ -74,7 +73,14 @@
           "supportsPictureInPicture": false
         }
       ],
-      "expo-iap"
+      "expo-iap",
+      "./plugins/withMinPodDeploymentTarget",
+      "expo-font",
+      "expo-image",
+      "expo-sharing",
+      "expo-status-bar",
+      "expo-web-browser",
+      "expo-asset"
     ],
     "experiments": {
       "typedRoutes": true,

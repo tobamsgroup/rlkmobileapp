@@ -1,4 +1,7 @@
 import { fetchKids } from '@/actions/learners';
+import { fetchLibrary } from '@/actions/library';
+import { useAddBooks } from '@/hooks/useAddBooks';
+import { OutlineButton } from '@/components/Selection';
 import {
   createPortalSession,
   getBillingHistory,
@@ -83,6 +86,7 @@ const Subscription = () => {
 
   const queryClient = useQueryClient();
   const [restoring, setRestoring] = useState(false);
+  const { addBooks, loading: addingBooks } = useAddBooks();
 
   const refreshSubscription = () => {
     queryClient.invalidateQueries({ queryKey: ['guardian-kids'] });
@@ -158,6 +162,23 @@ const Subscription = () => {
       setPortalLoading(false);
     }
   };
+
+  // Empty book places in the plan (after upgrading), and a downgrade
+  // waiting for the end of the billing period
+  const { data: library } = useQuery({
+    queryKey: ['library', selectedKid?._id],
+    queryFn: () => fetchLibrary(selectedKid!._id, {}),
+    enabled: !!selectedKid?._id && subscription?.plan !== 'free',
+  });
+  const booksLeft = library?.booksLeft ?? 0;
+  const pendingChange = subscription?.pendingChange;
+
+  const openPlans = () =>
+    selectedKid &&
+    router.push({
+      pathname: '/guardian/plans/Plans',
+      params: { kid: selectedKid._id },
+    });
 
   const plan = subscription?.plan ?? 'free';
   const planDetail = PLAN_DETAILS[plan];
@@ -342,13 +363,26 @@ const Subscription = () => {
               ? `${planDetail.noOfBooks} ${planDetail.beName === 'free' ? 'Chapter' : 'Books'}`
               : '1 child'}
           </Text>
+          {pendingChange && (
+            <Text className="text-[14px] font-sans text-[#474348] leading-[21px] mt-3">
+              Switching to {PLAN_DETAILS[pendingChange.plan].name} on{' '}
+              {formatDate(pendingChange.effectiveAt)}
+            </Text>
+          )}
           <View className="border-t border-[#D3D2D366] my-6" />
           <Button
-            onPress={() =>
-              router.push(`/guardian/ChoosePlan?kid=${selectedKid?._id}`)
-            }
+            onPress={openPlans}
             text={`${plan === 'free' ? 'UPGRADE' : subStatus === 'cancelled' ? 'REACTIVATE' : subStatus === 'expired' ? 'ACTIVATE' : 'CHANGE'} PLAN`}
           />
+          {isPaidPlan && booksLeft > 0 && selectedKid && (
+            <OutlineButton
+              text={addingBooks ? 'PLEASE WAIT…' : 'ADD BOOKS'}
+              className="mt-4"
+              onPress={() =>
+                addBooks({ _id: selectedKid._id, name: selectedKid.name })
+              }
+            />
+          )}
           {IS_APPLE_IAP && (
             <Pressable
               onPress={() => requireParentalGate(handleRestorePurchases)}
@@ -445,7 +479,7 @@ const Subscription = () => {
               start={{ x: 1, y: 0 }}
               end={{ x: 0, y: 1 }}
               style={{
-                ...StyleSheet.absoluteFillObject,
+                ...StyleSheet.absoluteFill,
                 zIndex: 0,
                 borderRadius: 16,
               }}
@@ -495,9 +529,7 @@ const Subscription = () => {
               <View className="flex-row gap-6 items-center">
                 <Text className="text-[32px]">👉</Text>
                 <Button
-                  onPress={() =>
-                    router.push(`/guardian/ChoosePlan?kid=${selectedKid?._id}`)
-                  }
+                  onPress={openPlans}
                   text="CHANGE PLAN"
                   textClassname="text-[#3F9243]"
                   className="bg-white border-0 px-6"
@@ -601,6 +633,7 @@ const Subscription = () => {
       </Modal>
 
       <CancellationModal
+        onSwitchPlan={openPlans}
         open={openCancellation}
         accessEndDate={subscription?.currentPeriodEnd}
         kidId={selectedKid?._id ?? ''}
@@ -617,7 +650,9 @@ const CancellationModal = ({
   kidId,
   onClose,
   kidName,
+  onSwitchPlan,
 }: {
+  onSwitchPlan: () => void;
   open: boolean;
   accessEndDate?: string | null;
   kidId: string;
@@ -650,8 +685,8 @@ const CancellationModal = ({
           </Text>
           <Text
             onPress={() => {
-              router.push('/guardian/ChoosePlan');
               onClose();
+              onSwitchPlan();
             }}
             className="text-center text-[#3F9243] font-sansMedium underline text-[16px] leading-[1.5]"
           >

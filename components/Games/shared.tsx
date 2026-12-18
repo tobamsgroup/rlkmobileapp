@@ -1,3 +1,4 @@
+import type { HostInstance } from 'react-native';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ImageSourcePropType,
@@ -50,11 +51,11 @@ export const hitTest = (rects: DropRect[], x: number, y: number) => {
  * testing still works after the screen or a target list has scrolled.
  */
 export const useDropTargets = () => {
-  const refs = useRef<Record<string, View | null>>({});
+  const refs = useRef<Record<string, HostInstance | null>>({});
   const rects = useSharedValue<DropRect[]>([]);
 
   const register = useCallback(
-    (id: string) => (ref: View | null) => {
+    (id: string) => (ref: HostInstance | null) => {
       refs.current[id] = ref;
     },
     [],

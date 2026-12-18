@@ -1,6 +1,5 @@
 import axios from "@/lib/axios";
 // import { childProfileSchema } from "./component/AddKidProfile";
-import { childProfileSchema } from "@/components/Home/CreateChildProfile";
 import { getData } from "@/lib/storage";
 import {
   GuardianLoginSession,
@@ -8,7 +7,6 @@ import {
   LearningOverviewResponse,
 } from "@/types";
 import { cache } from "react";
-import * as z from "zod";
 // import { childProfileSchema } from "./component/AddKidProfileForm";
 
 export const fetchDashboardOverview = async (guardianId: string) => {
@@ -46,9 +44,17 @@ export const updateGuardianProfile = async (
   return res.data?.data;
 };
 
-export const createKidProfile = async (
-  profile: z.infer<typeof childProfileSchema>,
-) => {
+// What the forms send: the name already joined as "First Last"
+export type NewKidProfile = {
+  name: string;
+  username: string;
+  age: number;
+  preferredLearningTopics: string;
+  gender: string;
+  password: string;
+};
+
+export const createKidProfile = async (profile: NewKidProfile) => {
   const user = await getData<GuardianLoginSession>("user");
   const payload = {
     ...profile,

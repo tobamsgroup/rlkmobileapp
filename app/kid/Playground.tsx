@@ -31,7 +31,7 @@ import { STAUS_BAR_HEIGHT } from '@/utils/scale';
 import { useQuery } from '@tanstack/react-query';
 import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Image,
   Pressable,
@@ -54,6 +54,18 @@ const Playground = () => {
   const startTimeRef = useRef<number>(Date.now());
   const [openSwitch, setOpenSwitch] = useState(false);
   const [showPlayModal, setShowPlayModal] = useState(false);
+
+  // Read Only plans don't include Play & Learn. Learners without an
+  // experience (older subscriptions, trials) keep both modes.
+  const readOnly = profile?.subscription?.experience === 'read';
+  useEffect(() => {
+    if (readOnly && mode === 'play') {
+      handleParams([
+        ['mode', 'read'],
+        ['page', '1'],
+      ]);
+    }
+  }, [readOnly, mode]);
 
   // Active learning time (reading, quizzes and activities) counts towards
   // the daily limit, so track it for the whole Playground, not just ReadMode.
@@ -336,7 +348,7 @@ const Playground = () => {
           Chapter {baseChapter?.chapterIndex}: {baseChapter?.chapterTitle}
         </Text>
       </View>
-      {page !== 'rewards' && (
+      {page !== 'rewards' && !readOnly && (
         <View className="items-end">
           <View className=" bg-[#DBEFDC] p-6">
             <Pressable
@@ -351,7 +363,7 @@ const Playground = () => {
                 start={{ x: 1, y: 0 }}
                 end={{ x: 0, y: 1 }}
                 style={{
-                  ...StyleSheet.absoluteFillObject,
+                  ...StyleSheet.absoluteFill,
                   zIndex: 0,
                   borderRadius: 20,
                 }}
