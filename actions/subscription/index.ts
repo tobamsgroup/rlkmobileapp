@@ -1,4 +1,9 @@
 import axios from '@/lib/axios';
+import type {
+  AccessPeriod,
+  BillingOption,
+  LearningExperience,
+} from '@/constants/pricing';
 
 export type SubscriptionPlan =
   | 'free'
@@ -27,6 +32,19 @@ export type SubscriptionData = {
   currentPeriodEnd?: string | null;
   cancelAtPeriodEnd: boolean;
   cancellationReason?: string | null;
+  // What was bought (null on subscriptions from before these options)
+  experience?: LearningExperience | null;
+  accessPeriod?: AccessPeriod | null;
+  billing?: BillingOption | null;
+  // A downgrade waiting for the end of the billing period
+  pendingChange?: {
+    plan: SubscriptionPlan;
+    experience: LearningExperience;
+    accessPeriod: AccessPeriod;
+    billing: BillingOption;
+    keepSeriesIds: string[];
+    effectiveAt: string;
+  } | null;
 };
 
 export type GuardianBillingInfo = {
@@ -78,8 +96,20 @@ export type Plan = {
 };
 
 export type CheckoutResult =
-  | { url: string; upgraded?: never }
-  | { upgraded: true; url?: never };
+  | { url: string; upgraded?: never; scheduled?: never }
+  | { upgraded: true; url?: never; scheduled?: never }
+  // Downgrade: starts at the end of the billing period
+  | { scheduled: true; effectiveAt: string; url?: never; upgraded?: never };
+
+export type CheckoutOptions = {
+  experience: LearningExperience;
+  accessPeriod: AccessPeriod;
+  billing: BillingOption;
+  // Downgrade: the books to keep
+  keepSeriesIds?: string[];
+  // Upgrade: other learners on the same plan to upgrade too
+  otherKidIds?: string[];
+};
 
 // ─── Guardian billing ────────────────────────────────────────────────────────
 
@@ -107,9 +137,46 @@ export const getPlans = async (): Promise<Plan[]> => {
 export const createCheckoutSession = async (
   kidId: string,
   planId: SubscriptionPlan,
+  // What is bought; the backend defaults to Read Only, 30 days, upfront
+  options?: CheckoutOptions,
 ): Promise<CheckoutResult> => {
-  const res = await axios.post('/subscription/checkout', { kidId, planId });
+  const res = await axios.post('/subscription/checkout', {
+    kidId,
+    planId,
+    ...options,
+  });
   return res.data?.data;
+};
+
+/** What changing a paid learner's plan costs today (prorated). null when
+ * there is nothing to preview (no Stripe subscription, local skip mode). */
+export const previewPlanChange = async (
+  kidId: string,
+  planId: SubscriptionPlan,
+  options: CheckoutOptions,
+): Promise<{
+  amountDue: number;
+  currency: string;
+  nextBillingDate: string | null;
+} | null> => {
+  const res = await axios.post('/subscription/checkout/preview', {
+    kidId,
+    planId,
+    ...options,
+  });
+  return res.data?.data ?? null;
+};
+
+/** Payment options checkout may offer right now (upfront opens after the
+ * first 100 users). */
+export const fetchBillingOptions = async (): Promise<{
+  upfrontEnabled: boolean;
+  // Local backend testing (SKIP_STRIPE_PAYMENT): checkout activates the
+  // plan without paying. Never true in production.
+  paymentSkipped?: boolean;
+}> => {
+  const res = await axios.get('/subscription/billing-options');
+  return res.data?.data ?? { upfrontEnabled: false };
 };
 
 // Call this after Stripe redirects to the success URL with ?session_id=...

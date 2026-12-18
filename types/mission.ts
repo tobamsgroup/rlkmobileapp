@@ -153,8 +153,10 @@ export type MysteryCase = {
 export type MysteryMission = MissionBase & {
   model: 'mystery';
   cases: MysteryCase[];
-  // Points for solving after 1, 2, 3... clues
+  // XP a case is worth before any clues are bought (only the first entry is used)
   points?: number[];
+  // XP cost of the 1st, 2nd, 3rd... clue; defaults to [5, 10, 15]
+  clueCosts?: number[];
 };
 
 /* Model 6: Choose Your Adventure — choices change what happens next */

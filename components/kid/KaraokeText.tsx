@@ -1,7 +1,11 @@
 import React from "react";
-import { Text} from "react-native";
-import { twMerge } from "tailwind-merge";
+import { Text } from "react-native";
 import { wordStartAt } from "../../utils/kid";
+
+// Soft yellow behind the paragraph being read; the current word keeps the
+// stronger gold so it still stands out inside it.
+const PARAGRAPH_HIGHLIGHT = "#FFF4B3";
+const WORD_HIGHLIGHT = "#FFD700";
 
 export const KaraokeText = ({
   text,
@@ -30,15 +34,33 @@ export const KaraokeText = ({
   // earlier in the string than the newline that actually starts the word.
   const wordStart = wordStartAt(text, start);
 
-  const prefix = text.slice(0, wordStart);
+  // Paragraphs are separated by newlines (normalizeNewlines collapses runs of
+  // them to one), so the active paragraph runs from the newline before the
+  // word to the newline after it.
+  const paragraphStart = text.lastIndexOf("\n", wordStart - 1) + 1;
+  const nextBreak = text.indexOf("\n", wordEnd);
+  const paragraphEnd = nextBreak === -1 ? text.length : nextBreak;
+
+  const before = text.slice(0, paragraphStart);
+  const paragraphPrefix = text.slice(paragraphStart, wordStart);
   const currentWord = text.slice(wordStart, wordEnd);
-  const suffix = text.slice(wordEnd);
+  const paragraphSuffix = text.slice(wordEnd, paragraphEnd);
+  const rest = text.slice(paragraphEnd);
 
   return (
     <Text className={className}>
-      <Text>{prefix}</Text>
-      <Text className="bg-[#FFD700] px-1 rounded-sm">{currentWord}</Text>
-      <Text>{suffix}</Text>
+      <Text>{before}</Text>
+      <Text style={{ backgroundColor: PARAGRAPH_HIGHLIGHT }}>
+        {paragraphPrefix}
+        <Text
+          className="px-1 rounded-sm"
+          style={{ backgroundColor: WORD_HIGHLIGHT }}
+        >
+          {currentWord}
+        </Text>
+        {paragraphSuffix}
+      </Text>
+      <Text>{rest}</Text>
     </Text>
   );
 };

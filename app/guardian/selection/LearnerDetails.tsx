@@ -8,6 +8,12 @@ import { Check, OutlineButton, PageTitle, Steps } from '@/components/Selection';
 import { useParentalGate } from '@/context/ParentalGateContext';
 import { useSelection } from '@/context/SelectionContext';
 import { invalidateQueries } from '@/utils/query';
+import {
+  firstNameField,
+  fullName,
+  lastNameField,
+  splitName,
+} from '@/utils/learnerName';
 import { showToast } from '@/utils/toast';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { router } from 'expo-router';
@@ -26,12 +32,8 @@ const PRIVACY_URL = 'https://www.recycledlearningkids.com/privacy-policy';
 const AGES = ['7', '8', '9', '10', '11', '12', '13', '14'];
 
 const schema = z.object({
-  name: z
-    .string()
-    .trim()
-    .regex(/^[a-zA-Z]+ [a-zA-Z]+$/, {
-      message: "Enter the learner's first and last name",
-    }),
+  firstName: firstNameField,
+  lastName: lastNameField,
   username: z.string().trim().min(1, 'Username is required'),
   age: z.string().min(1, 'Age is required'),
   gender: z.string().min(1, 'Please select a gender'),
@@ -42,7 +44,17 @@ type FormData = z.infer<typeof schema>;
 
 const LearnerDetails = () => {
   const { openExternalLink } = useParentalGate();
-  const { flow, learner, setLearner, selected, kid, setKid } = useSelection();
+  const {
+    flow,
+    learner,
+    setLearner,
+    selected,
+    kid,
+    setKid,
+    trialBook,
+    push,
+    goTo,
+  } = useSelection();
   const isTrial = flow === 'trial';
   const [consent, setConsent] = useState(false);
   const [consentError, setConsentError] = useState(false);
@@ -57,7 +69,7 @@ const LearnerDetails = () => {
   } = useForm<FormData>({
     resolver: zodResolver(schema),
     defaultValues: {
-      name: learner.name,
+      ...splitName(learner.name),
       username: learner.username,
       age: learner.age ? String(learner.age) : '',
       gender: learner.gender,
@@ -70,11 +82,19 @@ const LearnerDetails = () => {
       setConsentError(true);
       return;
     }
-    const draft = { ...data, age: Number(data.age) };
+    const { firstName, lastName, ...rest } = data;
+    const draft = {
+      ...rest,
+      name: fullName(firstName, lastName),
+      age: Number(data.age),
+    };
     setLearner(draft);
 
+    // Free trial: pick the trial book next (unless it came with "Try for
+    // free" on a book), then review
     if (isTrial) {
-      router.push('/guardian/selection/FreeTrialReview');
+      if (trialBook) goTo('/guardian/selection/FreeTrialReview');
+      else push('/guardian/selection/Catalogue');
       return;
     }
 
@@ -90,7 +110,7 @@ const LearnerDetails = () => {
       setKid({ _id: created._id, name: created.name ?? draft.name });
       invalidateQueries('guardian-kids');
       invalidateQueries('guardian');
-      router.push('/guardian/selection/Checkout');
+      push('/guardian/selection/Checkout');
     } catch (e: any) {
       showToast(
         'error',
@@ -124,10 +144,17 @@ const LearnerDetails = () => {
 
           <Input
             control={control}
-            name="name"
-            label="Learner's Name"
+            name="firstName"
+            label="Learner's First Name"
             wrapperClassName="mb-6"
-            error={errors.name?.message}
+            error={errors.firstName?.message}
+          />
+          <Input
+            control={control}
+            name="lastName"
+            label="Learner's Last Name"
+            wrapperClassName="mb-6"
+            error={errors.lastName?.message}
           />
           <Input
             control={control}
@@ -192,7 +219,7 @@ const LearnerDetails = () => {
             className="mt-6"
             loading={loading}
             text={isTrial ? 'CONTINUE' : 'CONTINUE TO PAYMENT'}
-            onPress={handleSubmit(onSubmit)}
+            onPress={() => handleSubmit(onSubmit)()}
           />
           <OutlineButton
             text="BACK"

@@ -481,7 +481,7 @@ export const createManualKaraoke = (
   rate: number,
   onCharIndexUpdate: (index: number) => void
 ) => {
-  let intervalRef: NodeJS.Timeout | null = null;
+  let intervalRef: ReturnType<typeof setTimeout> | null = null;
   let boundaryFiredRef = false;
   let startTimeRef = 0;
   let pausedTimeRef = 0;

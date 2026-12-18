@@ -1,3 +1,4 @@
+import type { HostInstance } from 'react-native';
 import React, {
   Dispatch,
   SetStateAction,
@@ -76,7 +77,7 @@ export default function UnscrambleGame({
     );
   }, [resetTrigger, question.answer.length]);
 
-  const slotRefs = useRef<View[]>([]);
+  const slotRefs = useRef<HostInstance[]>([]);
 
   /** Measure slot in screen coordinates */
   const measureSlot = (index: number) => {

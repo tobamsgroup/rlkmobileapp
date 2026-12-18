@@ -86,7 +86,7 @@ const SignUp = () => {
   };
 
   useEffect(() => {
-    let timer: NodeJS.Timeout;
+    let timer: ReturnType<typeof setTimeout>;
     if (countdown > 0) {
       //@ts-ignore
       timer = setInterval(() => {
@@ -158,7 +158,7 @@ const SignUp = () => {
 
   const isPasswordValid = Object.values(passwordChecks).every(Boolean);
   return (
-    <Container backgroundColor="#FAFDFF">
+    <Container backgroundColor="#FAFDFF" scrollable edges={['top']}>
       <View className="px-6 py-5">
         <Pressable
           style={{ width: scaleWidth(32), height: scaleWidth(32) }}

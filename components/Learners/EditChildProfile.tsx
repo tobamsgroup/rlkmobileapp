@@ -184,7 +184,7 @@ const EditChildProfile = ({
               </Text> */}
               <Button
                 loading={loading}
-                onPress={handleSubmit(onSubmit)}
+                onPress={() => handleSubmit(onSubmit)()}
                 text="SAVE CHANGES"
               />
             </View>

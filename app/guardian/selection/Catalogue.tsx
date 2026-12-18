@@ -3,6 +3,7 @@ import {
   CatalogueFilter,
   CatalogueSort,
   fetchCatalogue,
+  filterCatalogue,
 } from '@/actions/library';
 import { IMAGES } from '@/assets/images';
 import Button from '@/components/Button';
@@ -17,13 +18,25 @@ import {
   Radio,
   Sheet,
 } from '@/components/Selection';
-import { useSelection } from '@/context/SelectionContext';
+import {
+  planSize,
+  SelectionFlow,
+  useSelection,
+} from '@/context/SelectionContext';
+import { PLAN_DETAILS } from '@/constants/subscription';
+import { showToast } from '@/utils/toast';
 import { scaleWidth } from '@/utils/scale';
 import Feather from '@expo/vector-icons/Feather';
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { router } from 'expo-router';
-import React, { useEffect, useMemo, useState } from 'react';
+import { useQuery } from '@tanstack/react-query';
+import React, {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import {
   FlatList,
   Image,
@@ -35,8 +48,11 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 // Browse & Select, step 1 (assets/todo/BrowseAndSelect/Step1*.png, Filter
-// Opened/Closed.png). In the free trial flow ("Change" trial book) the cards
-// only open the book, where TRY FOR FREE picks it.
+// Opened/Closed.png). In the free trial the cards only open the book, where
+// TRY FOR FREE picks it as the trial book.
+// Also the Books tab (app/(tabs)/curriculum.tsx), as the Browse journey.
+// In the 'fill' journey a paid learner fills the empty places of their plan:
+// their own books are left out and at most the empty places can be picked.
 
 const SORTS: { value: CatalogueSort; label: string }[] = [
   { value: 'series', label: 'Series Order (Default)' },
@@ -46,14 +62,34 @@ const SORTS: { value: CatalogueSort; label: string }[] = [
   { value: 'newest', label: 'Newest First' },
 ];
 
-const useDebounced = (value: string, ms = 300) => {
-  const [debounced, setDebounced] = useState(value);
-  useEffect(() => {
-    const t = setTimeout(() => setDebounced(value), ms);
-    return () => clearTimeout(t);
-  }, [value, ms]);
-  return debounced;
-};
+// Re-renders only when its own book's selection changes, so typing in the
+// search box doesn't redraw the whole grid
+const CatalogueCard = memo(function CatalogueCard({
+  book,
+  width,
+  picking,
+  selected,
+  onToggle,
+  onOpen,
+}: {
+  book: CatalogueBook;
+  width: number;
+  picking: boolean;
+  selected: boolean;
+  onToggle: (book: CatalogueBook) => void;
+  onOpen: (pathname: string, params: Record<string, string>) => void;
+}) {
+  return (
+    <BookCard
+      book={book}
+      width={width}
+      action={picking ? 'add' : 'none'}
+      selected={picking && selected}
+      onAction={() => onToggle(book)}
+      onPress={() => onOpen('/guardian/selection/Book', { id: book._id })}
+    />
+  );
+});
 
 const FiltersSheet = ({
   open,
@@ -173,24 +209,76 @@ const FiltersSheet = ({
   );
 };
 
-const Catalogue = () => {
-  const { flow, selected, isSelected, toggleBook, setSelected } =
-    useSelection();
+export const CatalogueScreen = ({
+  flow: flowOverride,
+  inTab,
+}: {
+  // The journey, when not given by the route (the Books tab)
+  flow?: SelectionFlow;
+  // In the Books tab: no back button, and the tab bar is below
+  inTab?: boolean;
+}) => {
+  const {
+    flow,
+    selected,
+    selectedIds,
+    toggleBook,
+    setSelected,
+    push,
+    goTo,
+    kid,
+    plan,
+    owned,
+  } = useSelection(flowOverride);
   const picking = flow !== 'trial';
+  const filling = flow === 'fill';
+  const firstName = kid?.name.split(' ')[0] ?? '';
+  // Fill: the empty places of the learner's plan
+  const places = filling && plan ? planSize(plan) - owned.length : Infinity;
+
+  const pickBook = useCallback(
+    (book: CatalogueBook) => {
+      if (
+        filling &&
+        !selectedIds.has(book._id) &&
+        selected.length >= places
+      ) {
+        showToast(
+          'info',
+          `${firstName}'s plan has room for ${places} more book${places === 1 ? '' : 's'}.`,
+        );
+        return;
+      }
+      toggleBook(book);
+    },
+    [filling, selectedIds, selected.length, places, firstName, toggleBook],
+  );
   const [search, setSearch] = useState('');
-  const query = useDebounced(search);
   const [bookIds, setBookIds] = useState<string[]>([]);
   const [sort, setSort] = useState<CatalogueSort>('series');
   const [filtersOpen, setFiltersOpen] = useState(false);
 
+  // Fetched once; search, filters and sorting run on the device
   const { data, isLoading } = useQuery({
-    queryKey: ['catalogue', query, bookIds, sort],
-    queryFn: () => fetchCatalogue({ search: query, bookIds, sort }),
-    placeholderData: keepPreviousData,
+    queryKey: ['catalogue'],
+    queryFn: fetchCatalogue,
+    staleTime: 5 * 60 * 1000,
   });
 
-  const books = data?.books ?? [];
-  const allSelected = books.length > 0 && books.every((b) => isSelected(b._id));
+  // The input updates at once; the grid catches up without blocking typing
+  const query = useDeferredValue(search);
+  const books = useMemo(() => {
+    const all = filterCatalogue(data?.books ?? [], {
+      search: query,
+      bookIds,
+      sort,
+    });
+    if (!filling) return all;
+    const have = new Set(owned);
+    return all.filter((b) => !have.has(b._id));
+  }, [data, query, bookIds, sort, filling, owned]);
+  const allSelected =
+    books.length > 0 && books.every((b) => selectedIds.has(b._id));
 
   const heading = useMemo(() => {
     const names =
@@ -200,7 +288,7 @@ const Catalogue = () => {
             .map((f) => f.title)
             .join(', ')
         : 'All Series';
-    return `${names} | ${books.length} Books`;
+    return `${names} | ${books.length} Book${books.length === 1 ? '' : 's'}`;
   }, [bookIds, data, books.length]);
 
   const toggleAll = () => {
@@ -208,30 +296,26 @@ const Catalogue = () => {
       const shown = new Set(books.map((b) => b._id));
       setSelected(selected.filter((b) => !shown.has(b._id)));
     } else {
-      const add = books.filter((b) => !isSelected(b._id));
+      const add = books.filter((b) => !selectedIds.has(b._id));
       setSelected([...selected, ...add]);
     }
   };
-
-  const openBook = (book: CatalogueBook) =>
-    router.push({
-      pathname: '/guardian/selection/Book',
-      params: { id: book._id },
-    });
 
   const width = cardWidth();
 
   const header = (
     <View>
       <View className="bg-[#F7FAF7] px-6 pt-5">
-        <TopBackButton />
+        {!inTab && <TopBackButton />}
         <Text className="text-[22px] font-sansSemiBold text-dark leading-[31px] mt-4">
-          Explore the RLKids Book Catalogue
+          {filling
+            ? `Add Books for ${firstName}`
+            : 'Explore the RLKids Book Catalogue'}
         </Text>
         <Text className="text-[16px] font-sans text-dark leading-[24px] mt-2">
-          Discover books across our six learning series and choose the titles
-          you&apos;d love your child to read. Build your collection, and
-          we&apos;ll help you find a reading plan that fits.
+          {filling && plan
+            ? `${firstName}'s ${PLAN_DETAILS[plan].name} plan has room for ${places} more book${places === 1 ? '' : 's'}. Choose the titles you'd love them to read.`
+            : "Discover books across our six learning series and choose the titles you'd love your child to read. Build your collection, and we'll help you find a reading plan that fits."}
         </Text>
         <Image
           source={IMAGES.CatalogueHero}
@@ -268,7 +352,7 @@ const Catalogue = () => {
         <Text className="text-[18px] font-sansSemiBold text-dark mt-8">
           {heading}
         </Text>
-        {picking && books.length > 0 && (
+        {picking && !filling && books.length > 0 && (
           <Pressable
             onPress={toggleAll}
             className="self-start flex-row items-center gap-2 bg-[#0F2310] rounded-[8px] px-3 h-11 mt-5"
@@ -299,15 +383,17 @@ const Catalogue = () => {
         keyboardShouldPersistTaps="handled"
         showsVerticalScrollIndicator={false}
         renderItem={({ item }) => (
-          <BookCard
+          <CatalogueCard
             book={item}
             width={width}
-            action={picking ? 'add' : 'none'}
-            selected={picking && isSelected(item._id)}
-            onAction={() => toggleBook(item)}
-            onPress={() => openBook(item)}
+            picking={picking}
+            selected={selectedIds.has(item._id)}
+            onToggle={filling ? pickBook : toggleBook}
+            onOpen={push}
           />
         )}
+        initialNumToRender={8}
+        windowSize={7}
         ListEmptyComponent={
           isLoading ? (
             <View className="flex-row flex-wrap gap-3 px-6">
@@ -327,10 +413,15 @@ const Catalogue = () => {
       />
       {picking && (
         <CollectionBar
+          inTab={inTab}
           title="My Collection"
-          subtitle={`${selected.length} Book${selected.length === 1 ? '' : 's'} Selected`}
+          subtitle={
+            filling
+              ? `${selected.length} of ${places} Book${places === 1 ? '' : 's'} Selected`
+              : `${selected.length} Book${selected.length === 1 ? '' : 's'} Selected`
+          }
           buttonText="VIEW"
-          onPress={() => router.push('/guardian/selection/Collection')}
+          onPress={() => goTo('/guardian/selection/Collection')}
         />
       )}
       <FiltersSheet
@@ -349,4 +440,6 @@ const Catalogue = () => {
   );
 };
 
-export default Catalogue;
+export default function Catalogue() {
+  return <CatalogueScreen />;
+}

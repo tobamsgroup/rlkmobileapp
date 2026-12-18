@@ -122,8 +122,18 @@ import GrinningEmoji from "./GrinningEmoji";
 import FlatCloud from "./FlatCloud";
 import User3 from "./User3";
 import Pause from "./Pause";
+import Crown from "./Crown";
+import BulbYellow from "./BulbYellow";
+import BooksHorizontalColored from "./BooksHorizontalColored";
+import BookStackColored from "./BookStackedColored";
+import GameController from "./GameController";
 
 export const ICONS = {
+  GameController,
+  BookStackColored,
+  BooksHorizontalColored,
+  Crown,
+  BulbYellow,
   Pause,
   User3,
   FlatCloud,

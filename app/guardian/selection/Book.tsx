@@ -10,7 +10,13 @@ import {
   GREEN,
   SeriesChip,
 } from '@/components/Selection';
-import { useSelection } from '@/context/SelectionContext';
+import {
+  planSize,
+  pushInFlow,
+  useSelection,
+  useSelectionStore,
+} from '@/context/SelectionContext';
+import { showToast } from '@/utils/toast';
 import useGuardian from '@/hooks/useGuardianProfile';
 import { scaleWidth } from '@/utils/scale';
 import Feather from '@expo/vector-icons/Feather';
@@ -50,8 +56,17 @@ const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 
 const Book = () => {
   const { id } = useLocalSearchParams<{ id: string }>();
-  const { flow, selected, isSelected, toggleBook, setTrialBook, start } =
-    useSelection();
+  const {
+    flow,
+    selected,
+    isSelected,
+    toggleBook,
+    setTrialBook,
+    goTo,
+    plan,
+    owned,
+  } = useSelection();
+  const store = useSelectionStore();
   const { data: guardian } = useGuardian();
   const [showAllChapters, setShowAllChapters] = useState(false);
 
@@ -66,17 +81,31 @@ const Book = () => {
   // The free trial is only for a guardian's first learner
   const canTry = flow === 'trial' || (guardian?.totalKids ?? 0) === 0;
 
+  const toggle = () => {
+    if (!data) return;
+    // Fill: no more than the empty places of the learner's plan
+    const places = plan ? planSize(plan) - owned.length : 0;
+    if (flow === 'fill' && !added && selected.length >= places) {
+      showToast(
+        'info',
+        `This plan has room for ${places} more book${places === 1 ? '' : 's'}.`,
+      );
+      return;
+    }
+    toggleBook(data);
+  };
+
   const tryForFree = () => {
     if (!data) return;
     if (flow === 'trial') {
+      // Trial book picked (or changed): on to the trial review
       setTrialBook(data);
-      // Came from "Change" on the trial review: back to it
-      router.dismissTo('/guardian/selection/FreeTrialReview');
+      goTo('/guardian/selection/FreeTrialReview');
     } else {
-      // Switches this journey to the free trial, with this book
-      start('trial');
-      setTrialBook(data);
-      router.push('/guardian/selection/LearnerDetails');
+      // A separate free-trial journey with this book; this journey's
+      // collection is left as it is for when the parent comes back
+      store.start('trial', { trialBook: data });
+      pushInFlow('trial', '/guardian/selection/LearnerDetails');
     }
   };
 
@@ -126,7 +155,7 @@ const Book = () => {
               className="mt-6"
               style={{ paddingVertical: 12 }}
               disabled={!data}
-              onPress={() => data && toggleBook(data)}
+              onPress={toggle}
             >
               <View className="flex-row items-center gap-2">
                 <Feather
@@ -318,7 +347,7 @@ const Book = () => {
           title="My Collection"
           subtitle={`${selected.length} Book${selected.length === 1 ? '' : 's'} Selected`}
           buttonText="VIEW"
-          onPress={() => router.push('/guardian/selection/Collection')}
+          onPress={() => goTo('/guardian/selection/Collection')}
         />
       )}
     </SafeAreaView>

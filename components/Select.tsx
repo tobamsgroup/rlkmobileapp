@@ -1,3 +1,4 @@
+import type { HostInstance } from 'react-native';
 import { ICONS } from '@/assets/icons';
 import { scaleHeight } from '@/utils/scale';
 import React, { FC, useRef, useState } from 'react';
@@ -50,7 +51,7 @@ const Select: FC<SelectProps> = ({
   const [value, setValue] = useState('');
   const [openModal, setOpenModal] = useState(false);
   const [layout, setLayout] = useState<DropdownLayout | null>(null);
-  const selectRef = useRef<View>(null);
+  const selectRef = useRef<HostInstance>(null);
 
   const handleOpen = () => {
     selectRef.current?.measure((_x, _y, width, height, pageX, pageY) => {

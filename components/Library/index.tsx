@@ -1,3 +1,7 @@
+import type { SubscriptionPlan } from '@/actions/subscription';
+import { formatDate, PLAN_DETAILS } from '@/constants/subscription';
+import { useAddBooks } from '@/hooks/useAddBooks';
+import type { HostInstance } from 'react-native';
 import {
   fetchCatalogue,
   fetchLibrary,
@@ -79,7 +83,7 @@ const Dropdown = ({
   setOpen: (open: boolean) => void;
   width?: number;
 }) => {
-  const ref = useRef<View>(null);
+  const ref = useRef<HostInstance>(null);
   const [pos, setPos] = useState<{
     left: number;
     top: number;
@@ -240,6 +244,7 @@ const LibraryScreen = ({
   showBack?: boolean;
 }) => {
   const queryClient = useQueryClient();
+  const { addBooks, loading: addingBooks } = useAddBooks();
   const [kidId, setKidId] = useState<string | undefined>(initialKidId);
   const [status, setStatus] = useState<LibraryStatus>('all');
   const [seriesId, setSeriesId] = useState<string | null>(null);
@@ -268,8 +273,8 @@ const LibraryScreen = ({
 
   // Learning series names for the series filter
   const { data: catalogue } = useQuery({
-    queryKey: ['catalogue', '', [], 'series'],
-    queryFn: () => fetchCatalogue({ sort: 'series' }),
+    queryKey: ['catalogue'],
+    queryFn: fetchCatalogue,
   });
 
   const kid = kids?.find((k) => k._id === kidId);
@@ -437,6 +442,35 @@ const LibraryScreen = ({
             ))}
           </Dropdown>
         </View>
+
+        {/* Empty places in the plan (after upgrading): fill them */}
+        {!!library?.booksLeft && kid && (
+          <View className="flex-row items-center gap-3 bg-[#FEFAEE] border border-[#FFF2AA] rounded-[16px] px-4 py-3 mt-4">
+            <Text className="flex-1 text-[14px] font-sansMedium text-dark leading-[21px]">
+              {kid.name.split(' ')[0]}&apos;s plan has room for{' '}
+              {library.booksLeft} more book{library.booksLeft === 1 ? '' : 's'}.
+            </Text>
+            <Pressable
+              onPress={() => addBooks({ _id: kid._id, name: kid.name })}
+              disabled={addingBooks}
+            >
+              <Text className="text-[14px] font-sansSemiBold text-[#3F9243]">
+                ADD BOOKS
+              </Text>
+            </Pressable>
+          </View>
+        )}
+        {library?.pendingChange && kid && (
+          <View className="bg-[#E3EEFA] rounded-[16px] px-4 py-3 mt-4">
+            <Text className="text-[14px] font-sans text-dark leading-[21px]">
+              {kid.name.split(' ')[0]} switches to{' '}
+              {PLAN_DETAILS[library.pendingChange.plan as SubscriptionPlan]
+                ?.name ?? 'a new plan'}{' '}
+              on {formatDate(library.pendingChange.effectiveAt)}. Books you
+              didn&apos;t keep leave the library then.
+            </Text>
+          </View>
+        )}
 
         <View className="bg-white rounded-[24px] p-4 mt-4">
           <View className="flex-row items-center gap-3 bg-[#FAFDFF] border border-[#EAECED] rounded-full px-4 h-12">

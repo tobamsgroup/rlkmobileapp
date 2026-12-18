@@ -164,7 +164,7 @@ const Login = () => {
           </Text>
         </View>
         <Button
-          onPress={handleSubmit(onSubmit)}
+          onPress={() => handleSubmit(onSubmit)()}
           loading={isLoading}
           disabled={isLoading}
           className="mb-8"

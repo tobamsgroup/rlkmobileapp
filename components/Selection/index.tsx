@@ -81,7 +81,15 @@ export const BookCover = ({
   />
 );
 
-type CardAction = 'add' | 'remove' | 'none';
+// keep: Adjust Your Book Collection (downgrade). SELECTED keeps the book,
+// REMOVE drops it; `disabled` greys a book once the plan is full.
+type CardAction = 'add' | 'remove' | 'keep' | 'none';
+
+export type StickerTone = 'assigned' | 'unassigned';
+const STICKER_COLORS: Record<StickerTone, { bg: string; text: string }> = {
+  assigned: { bg: '#3F9243', text: '#FFFFFF' },
+  unassigned: { bg: '#EDEDED', text: '#474348' },
+};
 
 export const BookCard = ({
   book,
@@ -90,6 +98,8 @@ export const BookCard = ({
   onAction,
   onPress,
   width,
+  disabled,
+  sticker,
 }: {
   book: CatalogueBook;
   action?: CardAction;
@@ -97,14 +107,36 @@ export const BookCard = ({
   onAction?: () => void;
   onPress?: () => void;
   width: number;
+  disabled?: boolean;
+  /** A label over the cover, e.g. a book's assigned status */
+  sticker?: { label: string; tone: StickerTone };
 }) => (
   <Pressable
     onPress={onPress}
     disabled={!onPress}
-    style={{ width, borderColor: selected ? '#A6D7A8' : '#EDEDED' }}
+    style={{
+      width,
+      borderColor: selected ? '#A6D7A8' : '#EDEDED',
+      opacity: disabled ? 0.4 : 1,
+    }}
     className="bg-white rounded-[16px] border p-[11px]"
   >
-    <BookCover uri={book.image} height={scaleWidth(112)} />
+    <View>
+      <BookCover uri={book.image} height={scaleWidth(112)} />
+      {sticker && (
+        <View
+          style={{ backgroundColor: STICKER_COLORS[sticker.tone].bg }}
+          className="absolute top-2 left-2 rounded-full px-2 py-1"
+        >
+          <Text
+            style={{ color: STICKER_COLORS[sticker.tone].text }}
+            className="text-[11px] font-sansSemiBold"
+          >
+            {sticker.label}
+          </Text>
+        </View>
+      )}
+    </View>
     <View className="mt-2">
       <SeriesChip title={book.book?.title} />
     </View>
@@ -126,6 +158,26 @@ export const BookCard = ({
         <Feather name={selected ? 'check' : 'plus'} size={20} color={GREEN} />
         <Text className="text-[16px] font-sansMedium text-[#3F9243]">
           {selected ? 'ADDED' : 'ADD'}
+        </Text>
+      </Pressable>
+    )}
+    {action === 'keep' && (
+      <Pressable
+        onPress={onAction}
+        style={{ height: 44 }}
+        className={twMerge(
+          'mt-3 rounded-full border flex-row items-center justify-center gap-2',
+          selected ? 'border-[#D3D2D3]' : 'border-[#3F9243] bg-[#F1F9F1]',
+        )}
+      >
+        {/* Kept: REMOVE takes it out. Removed: KEEP brings it back. */}
+        <Feather
+          name={selected ? 'trash-2' : 'plus'}
+          size={selected ? 18 : 20}
+          color={GREEN}
+        />
+        <Text className="text-[14px] font-sansMedium text-[#3F9243]">
+          {selected ? 'REMOVE' : 'KEEP'}
         </Text>
       </Pressable>
     )}
@@ -202,6 +254,7 @@ export const CollectionBar = ({
   onPress,
   disabled,
   loading,
+  inTab,
 }: {
   title: string;
   subtitle: string;
@@ -209,11 +262,13 @@ export const CollectionBar = ({
   onPress: () => void;
   disabled?: boolean;
   loading?: boolean;
+  // Above a tab bar, which already clears the home indicator
+  inTab?: boolean;
 }) => {
   const insets = useSafeAreaInsets();
   return (
     <View
-      style={{ paddingBottom: Math.max(insets.bottom, 16) }}
+      style={{ paddingBottom: inTab ? 16 : Math.max(insets.bottom, 16) }}
       className="bg-[#DBEFDC] border-t border-t-[#C3E4C5] px-6 pt-4 flex-row items-center"
     >
       <View className="flex-1">

@@ -7,6 +7,7 @@ import LearningTimeOverlay from '@/components/kid/LearningTimeOverlay';
 import ToastAlert from '@/components/ToastAlert';
 import { ParentalGateProvider } from '@/context/ParentalGateContext';
 import { ReadSettingsProvider } from '@/context/ReadContext';
+import { SelectionProvider } from '@/context/SelectionContext';
 import { SoundProvider } from '@/context/SoundContext';
 import { useAppDispatch, useAppSelector } from '@/hooks/redux';
 import { getData } from '@/lib/storage';
@@ -103,7 +104,9 @@ function AppContent() {
   }
 
   return (
-    <>
+    // Book selection journeys are used by the Books tab and the guardian
+    // screens; cleared when the user changes so nothing carries over
+    <SelectionProvider resetKey={isLoggedIn ? (user?._id ?? 'user') : null}>
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Protected guard={!isLoggedIn}>
           <Stack.Screen name="onboarding" options={{ headerShown: false }} />
@@ -134,7 +137,7 @@ function AppContent() {
         topOffset={80}
         config={toastConfig}
       />
-    </>
+    </SelectionProvider>
   );
 }
 

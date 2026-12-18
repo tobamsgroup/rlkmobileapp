@@ -1,6 +1,5 @@
 import {
   createLearner,
-  fetchCatalogue,
   fetchCatalogueBook,
   startFreeTrial,
 } from '@/actions/library';
@@ -24,7 +23,7 @@ import { showToast } from '@/utils/toast';
 import Feather from '@expo/vector-icons/Feather';
 import { useQuery } from '@tanstack/react-query';
 import { router } from 'expo-router';
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import Modal from 'react-native-modal';
 
@@ -51,20 +50,9 @@ const Card = ({
 );
 
 const FreeTrialReview = () => {
-  const { learner, trialBook, setTrialBook, kid, setKid, reset } =
-    useSelection();
+  const { learner, trialBook, kid, setKid, resetAll, goTo } = useSelection();
   const [loading, setLoading] = useState(false);
   const [done, setDone] = useState(false);
-
-  // No book picked yet: the first book of the catalogue
-  const { data: catalogue } = useQuery({
-    queryKey: ['catalogue', '', [], 'series'],
-    queryFn: () => fetchCatalogue({ sort: 'series' }),
-    enabled: !trialBook,
-  });
-  useEffect(() => {
-    if (!trialBook && catalogue?.books[0]) setTrialBook(catalogue.books[0]);
-  }, [trialBook, catalogue, setTrialBook]);
 
   const { data: detail } = useQuery({
     queryKey: ['catalogue-book', trialBook?._id],
@@ -105,7 +93,7 @@ const FreeTrialReview = () => {
 
   const finish = (href: string) => {
     setDone(false);
-    reset();
+    resetAll();
     router.dismissAll();
     router.replace(href as never);
   };
@@ -125,7 +113,11 @@ const FreeTrialReview = () => {
             label="Free Discovery For"
             name={learner.name}
             // The learner exists once activation has been tried
-            onEdit={kid ? undefined : () => router.back()}
+            onEdit={
+              kid
+                ? undefined
+                : () => goTo('/guardian/selection/LearnerDetails')
+            }
           />
         </Card>
 
@@ -133,7 +125,7 @@ const FreeTrialReview = () => {
           title="Selected Trial Book"
           action={
             <Pressable
-              onPress={() => router.push('/guardian/selection/Catalogue')}
+              onPress={() => goTo('/guardian/selection/Catalogue')}
               className="flex-row items-center gap-1"
             >
               <Feather name="edit-2" size={14} color="#265828" />

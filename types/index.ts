@@ -417,6 +417,7 @@ export interface Subscription {
   currentPeriodEnd: string;
   cancelAtPeriodEnd: boolean;
   cancellationReason: string | null;
+  experience?: 'read' | 'read_play' | null;
 }
 
 export type KidPRofile = {

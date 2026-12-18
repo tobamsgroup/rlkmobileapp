@@ -22,6 +22,8 @@ export type CatalogueBook = {
   createdAt?: string | null;
   book: LearningSeries;
   chapterCount: number;
+  /** Position in the "Most Popular" order, 1 = most popular */
+  popularRank?: number;
 };
 
 export type CatalogueFilter = LearningSeries & { count: number };
@@ -53,6 +55,28 @@ export type Interest =
   | 'entrepreneurship'
   | 'finance';
 
+/** Learning series (backend Book title) behind each "Choose for Me" interest;
+ * mirrors INTEREST_TO_SERIES in RL4KIDS-BE src/library/library.constants.ts */
+export const INTEREST_SERIES: Record<Interest, string> = {
+  ai: 'Think AI',
+  leadership: 'Think Leadership',
+  sustainability: 'Think Sustainability',
+  strategy: 'Think Strategy',
+  entrepreneurship: 'Think Entrepreneurship',
+  finance: 'Think Finance',
+};
+
+/** How many books the catalogue has across the chosen interests. */
+export const booksForInterests = (
+  filters: CatalogueFilter[],
+  interests: Interest[],
+) => {
+  const titles = new Set(interests.map((i) => INTEREST_SERIES[i]));
+  return filters
+    .filter((f) => titles.has(f.title))
+    .reduce((sum, f) => sum + f.count, 0);
+};
+
 export type LibraryStatus =
   | 'all'
   | 'in_progress'
@@ -76,6 +100,16 @@ export type Library = {
     plan: string;
     booksAllowed: number;
   };
+  // Places in the plan still to fill with books (promo books count)
+  booksLeft: number;
+  promoCount: number;
+  promoSeriesIds: string[];
+  // A downgrade waiting for the end of the billing period
+  pendingChange: {
+    plan: string;
+    effectiveAt: string;
+    keepSeriesIds: string[];
+  } | null;
   maxAssigned: number;
   assignedCount: number;
   selectionCount: number;
@@ -83,19 +117,65 @@ export type Library = {
   books: LibraryBook[];
 };
 
-export const fetchCatalogue = async (params: {
-  search?: string;
-  bookIds?: string[];
-  sort?: CatalogueSort;
-}): Promise<Catalogue> => {
-  const res = await axios.get('/catalogue', {
-    params: {
-      search: params.search || undefined,
-      bookIds: params.bookIds?.length ? params.bookIds.join(',') : undefined,
-      sort: params.sort,
-    },
-  });
+/** The whole catalogue in series order; search, filters and sorting are
+ * applied on the device with filterCatalogue. */
+export const fetchCatalogue = async (): Promise<Catalogue> => {
+  const res = await axios.get('/catalogue');
   return res.data.data;
+};
+
+// Mirrors the backend rules (RL4KIDS-BE src/library): a search matches the
+// start of any word of the book or learning series title, so "ai" finds
+// "Think AI" but not "Sustainability".
+const searchPattern = (search: string) => {
+  const q = search.trim().toLowerCase();
+  if (!q) return null;
+  const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  return new RegExp(`(^|[^a-z0-9])${escaped}`, 'i');
+};
+
+const time = (date?: string | null) => (date ? new Date(date).getTime() : 0);
+
+/** Search, series filter and sort over a catalogue fetched once. Books arrive
+ * in series order, which is the default sort and the tie-breaker. */
+export const filterCatalogue = (
+  books: CatalogueBook[],
+  { search = '', bookIds = [], sort = 'series' }: {
+    search?: string;
+    bookIds?: string[];
+    sort?: CatalogueSort;
+  },
+): CatalogueBook[] => {
+  const pattern = searchPattern(search);
+  const ids = new Set(bookIds);
+  const seriesOrder = new Map(books.map((b, i) => [b._id, i]));
+  const bySeries = (a: CatalogueBook, b: CatalogueBook) =>
+    seriesOrder.get(a._id)! - seriesOrder.get(b._id)!;
+
+  const result = books.filter(
+    (b) =>
+      (!ids.size || ids.has(b.book._id)) &&
+      (!pattern || pattern.test(b.title) || pattern.test(b.book.title)),
+  );
+
+  switch (sort) {
+    case 'popular':
+      return result.sort(
+        (a, b) =>
+          (a.popularRank ?? Infinity) - (b.popularRank ?? Infinity) ||
+          bySeries(a, b),
+      );
+    case 'title_asc':
+      return result.sort((a, b) => a.title.localeCompare(b.title));
+    case 'title_desc':
+      return result.sort((a, b) => b.title.localeCompare(a.title));
+    case 'newest':
+      return result.sort(
+        (a, b) => time(b.createdAt) - time(a.createdAt) || bySeries(a, b),
+      );
+    default:
+      return result;
+  }
 };
 
 export const fetchCatalogueBook = async (
@@ -129,6 +209,17 @@ export const fetchLibrary = async (
 
 export const saveSelection = async (kidId: string, seriesIds: string[]) => {
   const res = await axios.put(`/library/kids/${kidId}/selection`, {
+    seriesIds,
+  });
+  return res.data.data;
+};
+
+/** Adds books to a paid learner's selection, up to their plan's total. */
+export const addToSelection = async (
+  kidId: string,
+  seriesIds: string[],
+): Promise<{ selectedSeriesIds: string[]; booksLeft: number }> => {
+  const res = await axios.post(`/library/kids/${kidId}/selection`, {
     seriesIds,
   });
   return res.data.data;

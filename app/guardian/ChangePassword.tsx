@@ -128,7 +128,7 @@ const ChangePassword = () => {
 
         <Button
           text="UPDATE PASSWORD"
-          onPress={handleSubmit((data) => mutate(data))}
+          onPress={() => handleSubmit((data) => mutate(data))()}
           disabled={isPending}
           loading={isPending}
         />

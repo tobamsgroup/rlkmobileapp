@@ -22,18 +22,21 @@ import {
   ScoreBadge,
 } from './ui';
 
-const DEFAULT_POINTS = [100, 75, 50];
+const DEFAULT_CASE_XP = 100;
+// XP taken off the case reward for the 1st, 2nd and 3rd clue
+const DEFAULT_CLUE_COSTS = [5, 10, 15];
 
 const HOW_TO_PLAY = [
-  { icon: '📂', text: 'Read the case and the first clue.' },
-  { icon: '💡', text: 'Stuck? Reveal another clue.' },
-  { icon: '⭐', text: 'Solve it with fewer clues to earn more points!' },
+  { icon: '📂', text: 'Read the case and try to crack it.' },
+  { icon: '💡', text: 'Stuck? Clues cost XP: 5, then 10, then 15.' },
+  { icon: '⭐', text: 'Solve it with fewer clues to keep more XP!' },
 ];
 
 /**
- * Model 5: Mystery Detective. Clues are revealed one at a time; solving
- * with fewer clues earns more points. A wrong answer reveals the next clue
- * so the child always has something new to work with.
+ * Model 5: Mystery Detective. Each case is worth a set amount of XP and
+ * clues are bought one at a time, each costing more than the last. A wrong
+ * answer reveals (and charges for) the next clue, so guessing is never a way
+ * to get clues for free.
  */
 const MysteryDetective = ({
   mission,
@@ -46,26 +49,36 @@ const MysteryDetective = ({
   // Step 1 is the story and how to play, step 2 the cases
   const [started, setStarted] = useState(false);
   const [caseIndex, setCaseIndex] = useState(0);
-  const [cluesShown, setCluesShown] = useState(1);
+  const [cluesShown, setCluesShown] = useState(0);
   const [wrong, setWrong] = useState<number[]>([]);
   const [solvedPoints, setSolvedPoints] = useState<number | null>(null);
   const [score, setScore] = useState(0);
   const [done, setDone] = useState(false);
 
   const mysteryCase = mission.cases[caseIndex];
-  const points = mission.points ?? DEFAULT_POINTS;
+  const caseXp = mission.points?.[0] ?? DEFAULT_CASE_XP;
+  const clueCosts = mission.clueCosts ?? DEFAULT_CLUE_COSTS;
   const solved = solvedPoints !== null;
   const isLast = caseIndex === mission.cases.length - 1;
 
   if (!mysteryCase) return null;
 
+  const clueCost = (i: number) =>
+    clueCosts[i] ?? clueCosts[clueCosts.length - 1] ?? 0;
+  const xpSpent = Array.from({ length: cluesShown }, (_, i) => clueCost(i)).reduce(
+    (sum, cost) => sum + cost,
+    0,
+  );
+  const caseXpLeft = Math.max(0, caseXp - xpSpent);
+
   const cluesLeft = mysteryCase.clues.length - cluesShown;
+  const nextClueCost = clueCost(cluesShown);
   const revealClue = () =>
     setCluesShown((n) => Math.min(n + 1, mysteryCase.clues.length));
 
   const answer = (index: number) => {
     if (index === mysteryCase.answerIndex) {
-      const earned = points[cluesShown - 1] ?? points[points.length - 1] ?? 0;
+      const earned = caseXpLeft;
       setSolvedPoints(earned);
       setScore((s) => s + earned);
       report(true, mysteryCase.feedback);
@@ -79,7 +92,7 @@ const MysteryDetective = ({
   const nextCase = () => {
     if (isLast) return setDone(true);
     setCaseIndex((i) => i + 1);
-    setCluesShown(1);
+    setCluesShown(0);
     setWrong([]);
     setSolvedPoints(null);
   };
@@ -118,10 +131,17 @@ const MysteryDetective = ({
         entering={FadeInDown.duration(400)}
         className="bg-white rounded-[22px] p-4 border-b-[3px] border-[#D9E8DA]"
       >
-        <Pill>
-          CASE {caseNumber}
-          {mission.cases.length > 1 ? ` OF ${mission.cases.length}` : ''}
-        </Pill>
+        <View className="flex-row items-center justify-between">
+          <Pill>
+            CASE {caseNumber}
+            {mission.cases.length > 1 ? ` OF ${mission.cases.length}` : ''}
+          </Pill>
+          {!solved && (
+            <Text className="text-[#A88D00] font-sansSemiBold text-[13px]">
+              ⭐ Worth {caseXpLeft} XP
+            </Text>
+          )}
+        </View>
         <Text className="text-dark font-sansSemiBold text-[19px] leading-[25px] mt-2">
           {mysteryCase.title}
         </Text>
@@ -177,9 +197,13 @@ const MysteryDetective = ({
         >
           <Text className="text-[16px]">💡</Text>
           <Text className="text-[#265828] font-sansSemiBold text-[14px]">
-            Reveal next clue ({cluesLeft} left)
+            Reveal clue {cluesShown + 1} ({cluesLeft} left)
           </Text>
-          <Text className="text-[#265828] font-sansSemiBold text-[16px]">›</Text>
+          <View className="bg-[#FDF1E8] rounded-full px-2 py-0.5">
+            <Text className="text-[#A85A1C] font-sansSemiBold text-[13px]">
+              −{nextClueCost} XP
+            </Text>
+          </View>
         </Pressable>
       )}
 
@@ -226,7 +250,7 @@ const MysteryDetective = ({
             </Text>
             <View className="bg-[#D5B300] rounded-full px-3 py-1">
               <Text className="text-white font-sansSemiBold text-[14px]">
-                +{solvedPoints}
+                +{solvedPoints} XP
               </Text>
             </View>
           </View>
@@ -245,7 +269,7 @@ const MysteryDetective = ({
       {done && (
         <CongratulationsPopup
           title={mission.reward?.title || 'Case Closed!'}
-          message={`${mission.reward?.message ? `${mission.reward.message}\n\n` : ''}Detective points: ${score}`}
+          message={`${mission.reward?.message ? `${mission.reward.message}\n\n` : ''}XP earned: ${score}`}
           onNext={onNext}
         />
       )}

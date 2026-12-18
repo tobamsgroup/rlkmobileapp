@@ -11,7 +11,7 @@ import {
   Steps,
   ViewLessButton,
 } from '@/components/Selection';
-import { PLAN_DETAILS } from '@/constants/subscription';
+import { EXPERIENCE_LABEL, PERIOD_LABEL, planName } from '@/constants/pricing';
 import { recommendedPlan, useSelection } from '@/context/SelectionContext';
 import Feather from '@expo/vector-icons/Feather';
 import { router } from 'expo-router';
@@ -19,22 +19,17 @@ import React, { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 
 // Your Basket: Choose for Me, step 2 (assets/todo/Checkout/Choose - Step
-// 10.png, Step 11.png). The subscription duration row waits for the new
-// checkout (periods and prices).
+// 10.png, Step 11.png).
 
 const PREVIEW = 3;
 
-export const EXPERIENCE_LABEL = {
-  read: { tag: 'READ ONLY', prefix: 'Read' },
-  read_play: { tag: 'READ + PLAY & LEARN', prefix: 'Read + Play' },
-} as const;
-
 const Basket = () => {
-  const { selected, plan, experience } = useSelection();
+  const { selected, plan, experience, accessPeriod, push, goTo } =
+    useSelection();
   const [expanded, setExpanded] = useState(false);
 
-  const planName = PLAN_DETAILS[plan ?? recommendedPlan(selected.length)].name;
-  const label = EXPERIENCE_LABEL[experience ?? 'read'];
+  const exp = experience ?? 'read';
+  const name = planName(exp, plan ?? recommendedPlan(selected.length));
   const count = selected.length;
   const collapsed = !expanded && count > PREVIEW + 1;
   const shown = collapsed ? selected.slice(0, PREVIEW) : selected;
@@ -62,7 +57,7 @@ const Basket = () => {
               </Text>
             </View>
             <Pressable
-              onPress={() => router.push('/guardian/selection/Collection')}
+              onPress={() => goTo('/guardian/selection/Collection')}
               className="flex-row items-center gap-2 border border-[#D3D2D3] rounded-full px-4 py-1.5"
             >
               <Text className="text-[12px] font-sansMedium text-dark">
@@ -104,13 +99,13 @@ const Basket = () => {
           </View>
           <View className="bg-white rounded-[16px] p-4">
             <Text className="text-[12px] font-sansSemiBold text-[#3F9243]">
-              {label.tag}
+              {EXPERIENCE_LABEL[exp].toUpperCase()}
             </Text>
             <Text className="text-[20px] font-sansSemiBold text-dark mt-1">
-              {label.prefix} {planName}
+              {name}
             </Text>
             <Text className="text-[12px] font-sans text-dark mt-1">
-              {count} books · One child
+              {count} book{count === 1 ? '' : 's'} · One child
             </Text>
             <View className="flex-row justify-between border-t border-t-[#EDEDED] mt-4 pt-4">
               <Text className="text-[14px] font-sans text-dark">
@@ -118,6 +113,14 @@ const Basket = () => {
               </Text>
               <Text className="text-[14px] font-sansSemiBold text-dark">
                 Up to 6
+              </Text>
+            </View>
+            <View className="flex-row justify-between border-t border-t-[#EDEDED] mt-4 pt-4">
+              <Text className="text-[14px] font-sans text-dark">
+                Subscription Duration
+              </Text>
+              <Text className="text-[14px] font-sansSemiBold text-dark">
+                {PERIOD_LABEL[accessPeriod]}
               </Text>
             </View>
             <View className="bg-[#E3EEFA] rounded-[12px] p-3 mt-5">
@@ -141,7 +144,7 @@ const Basket = () => {
           <Button
             text="PAY NOW"
             className="flex-1"
-            onPress={() => router.push('/guardian/selection/LearnerDetails')}
+            onPress={() => push('/guardian/selection/LearnerDetails')}
           />
         </View>
       </View>

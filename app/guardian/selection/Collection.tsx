@@ -1,4 +1,8 @@
-import { fetchRecommendations, Interest } from '@/actions/library';
+import {
+  addToSelection,
+  fetchRecommendations,
+  Interest,
+} from '@/actions/library';
 import Button from '@/components/Button';
 import TopBackButton from '@/components/TopBackButton';
 import {
@@ -24,6 +28,7 @@ import {
 } from '@/context/SelectionContext';
 import { showToast } from '@/utils/toast';
 import Feather from '@expo/vector-icons/Feather';
+import { useQueryClient } from '@tanstack/react-query';
 import { router } from 'expo-router';
 import React, { useEffect, useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
@@ -31,6 +36,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { twMerge } from 'tailwind-merge';
 
 // Build My Collection (assets/todo/BrowseAndSelect/Mobile Track-1..5, 7).
+// In the 'fill' journey a paid learner's plan is fixed: the books they have
+// count towards it, and CONTINUE adds the new ones to their library.
 
 // Cards shown before "+N more books"
 const PREVIEW = 5;
@@ -122,7 +129,15 @@ const Collection = () => {
     planChosen,
     setPlan,
     experience,
+    push,
+    goTo,
+    kid,
+    owned,
+    resetAll,
   } = useSelection();
+  const queryClient = useQueryClient();
+  const filling = flow === 'fill';
+  const [saving, setSaving] = useState(false);
   const [planOpen, setPlanOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [recommending, setRecommending] = useState(false);
@@ -132,7 +147,8 @@ const Collection = () => {
     planChosen && chosenPlan ? chosenPlan : recommendedPlan(selected.length);
   const size = planSize(plan);
   const name = PLAN_DETAILS[plan].name;
-  const count = selected.length;
+  // Fill: the learner's books (promo included) take places too
+  const count = selected.length + (filling ? owned.length : 0);
   const missing = size - count;
   const complete = missing === 0;
   const isFull = plan === 'library_pass';
@@ -155,9 +171,9 @@ const Collection = () => {
       ].slice(0, 3) as Interest[];
       const books = await fetchRecommendations({
         interests: interests.length ? interests : ['ai'],
-        count: Math.min(54, count + missing),
+        count: Math.min(54, selected.length + owned.length + missing),
       });
-      const have = new Set(selected.map((b) => b._id));
+      const have = new Set([...selected.map((b) => b._id), ...owned]);
       const extra = books.filter((b) => !have.has(b._id)).slice(0, missing);
       setSelected([...selected, ...extra]);
     } catch (e: any) {
@@ -169,18 +185,50 @@ const Collection = () => {
     setRecommending(false);
   };
 
+  // Fill: adds the new books to the learner's library
+  const addBooks = async () => {
+    if (!kid || saving || !selected.length) return;
+    setSaving(true);
+    try {
+      const ids = selected.map((b) => b._id);
+      await addToSelection(kid._id, ids);
+      showToast(
+        'success',
+        `${ids.length} book${ids.length === 1 ? ' has' : 's have'} been added to ${kid.name}'s library`,
+      );
+      queryClient.invalidateQueries({ queryKey: ['library', kid._id] });
+      resetAll();
+      router.dismissAll();
+      router.replace(`/(tabs)/learners?kid=${kid._id}` as never);
+    } catch (e: any) {
+      showToast('error', e?.response?.data?.message ?? 'Could not add the books');
+    }
+    setSaving(false);
+  };
+
   const onContinue = () => {
-    setPlan(plan, planChosen);
-    // Choose for Me already asked for the learning experience
-    if (flow === 'choose' && experience) {
-      router.back();
+    if (filling) {
+      addBooks();
       return;
     }
-    router.push('/guardian/selection/LearningPlan');
+    setPlan(plan, planChosen);
+    // Choose for Me already asked for the learning experience: back to its
+    // basket (not just one screen back, which may be the catalogue)
+    if (flow === 'choose') {
+      goTo('/guardian/selection/Basket');
+      return;
+    }
+    // View Plans did too, along with the plan
+    if (planChosen && experience) {
+      push('/guardian/selection/LearnerDetails');
+      return;
+    }
+    push('/guardian/selection/LearningPlan');
   };
 
   const width = cardWidth();
-  const collapsed = !expanded && count > PREVIEW + 1;
+  const picked = selected.length;
+  const collapsed = !expanded && picked > PREVIEW + 1;
   const shown = collapsed ? selected.slice(0, PREVIEW) : selected;
 
   return (
@@ -202,22 +250,24 @@ const Collection = () => {
           <Text className="text-[18px] font-sansSemiBold text-dark">
             Your Reading Plan
           </Text>
-          <Pressable
-            onPress={() => setPlanOpen(true)}
-            className="self-start flex-row items-center gap-2 bg-white border border-[#3F9243] rounded-full px-3 py-1.5 mt-3"
-          >
-            <Feather name="edit-2" size={14} color={GREEN} />
-            <Text className="text-[14px] font-sansMedium text-[#3F9243]">
-              Change Plan
-            </Text>
-          </Pressable>
+          {!filling && (
+            <Pressable
+              onPress={() => setPlanOpen(true)}
+              className="self-start flex-row items-center gap-2 bg-white border border-[#3F9243] rounded-full px-3 py-1.5 mt-3"
+            >
+              <Feather name="edit-2" size={14} color={GREEN} />
+              <Text className="text-[14px] font-sansMedium text-[#3F9243]">
+                Change Plan
+              </Text>
+            </Pressable>
+          )}
 
           <View className="bg-[#FAFDFF] border border-[#EAECED] rounded-[12px] p-3 mt-4">
             <View className="flex-row items-center gap-4">
               <Text className="text-[20px] font-sansSemiBold text-dark">
                 {name}
               </Text>
-              {(isFull || !planChosen) && (
+              {!filling && (isFull || !planChosen) && (
                 <View className="bg-[#DBEFDC] rounded-full px-3 py-1.5">
                   <Text className="text-[14px] font-sansMedium text-[#3F9243]">
                     {isFull ? 'Full Access' : 'Recommended'}
@@ -261,18 +311,14 @@ const Collection = () => {
                 borderColor={GREEN}
                 className="mt-4"
                 icon={<Feather name="plus" size={18} color={GREEN} />}
-                onPress={() =>
-                  flow === 'browse'
-                    ? router.back()
-                    : router.push('/guardian/selection/Catalogue')
-                }
+                onPress={() => goTo('/guardian/selection/Catalogue')}
               />
             </>
           )}
         </View>
 
         <Text className="text-[18px] font-sansSemiBold text-dark mt-8 mb-6">
-          Selected Books ({count})
+          {filling ? 'New Books' : 'Selected Books'} ({selected.length})
         </Text>
         <BookGrid>
           {shown.map((b) => (
@@ -287,13 +333,13 @@ const Collection = () => {
           {collapsed && (
             <MoreBooksTile
               width={width}
-              hidden={count - PREVIEW}
-              total={count}
+              hidden={picked - PREVIEW}
+              total={picked}
               onPress={() => setExpanded(true)}
             />
           )}
         </BookGrid>
-        {expanded && count > PREVIEW + 1 && (
+        {expanded && picked > PREVIEW + 1 && (
           <View className="border-t border-t-[#EDEDED] mt-6 pt-4">
             <ViewLessButton onPress={() => setExpanded(false)} />
           </View>
@@ -302,8 +348,11 @@ const Collection = () => {
       <CollectionBar
         title="My Selection"
         subtitle={`${name} Plan`}
-        buttonText="CONTINUE"
-        disabled={!complete}
+        buttonText={filling ? (saving ? 'ADDING…' : 'ADD BOOKS') : 'CONTINUE'}
+        // Fill: the empty places can be filled a few at a time
+        disabled={
+          filling ? !selected.length || missing < 0 || saving : !complete
+        }
         onPress={onContinue}
       />
       <PlanSheet
